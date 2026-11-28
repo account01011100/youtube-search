@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdbool.h>
 
 void clear() {
     // clean the terminal and jump to 0,0

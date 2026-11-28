@@ -3,6 +3,10 @@
 #include <string.h>
 #include <termios.h>
 #include <unistd.h>
+#include <stdbool.h>
+#include <sys/ioctl.h>
+#include <pthread.h>
+
 #include <curl/curl.h>
 #include <cjson/cJSON.h>
 
@@ -11,7 +15,7 @@
 #include "tui.h"
 #include "helper.h"
 
-int playVideo(char *link) {
+void playVideo(const char *link) {
     size_t size = strlen(link);
     char *start = "mpv https://youtu.be/";
     char *end = "> /dev/null 2>&1";
@@ -19,10 +23,24 @@ int playVideo(char *link) {
     snprintf(command, sizeof(command), "%s%s%s", start, link, end);
     system(command);
 }
+void *play_video_thread(void *arg) {
+    const char *link = (const char *)arg;
+    playVideo(link);
+    return NULL;
+}
 
-void draw(videoArray *vidArr, int highlight) {
+void draw(videoArray *vidArr, int highlight, const char *query) {
+
+    struct winsize size;
+    ioctl(STDOUT_FILENO, TIOCGWINSZ, &size);
+    int rows = size.ws_row/2-1;
+    int offset = 0;
+    if (highlight >= rows) {
+        offset = highlight-rows+1;
+    }
     clear();
-    for (int i = 0; i < vidArr->count; ++i) {
+    printf("Searched for: %s", query);
+    for (int i = 0+offset; i < vidArr->count && i < rows+offset; ++i) {
         if (i == highlight) {
             reverseVideo(true);
         }
@@ -30,22 +48,26 @@ void draw(videoArray *vidArr, int highlight) {
         if (i == highlight) {
             reverseVideo(false);
         }
+        
     }
 }
 
-bool tui(videoArray *vidArr) {
+
+
+bool tui(videoArray *vidArr, const char *query) {
     int ch;
     int done;
     int highlight = 0;
     struct termios oldt;
     struct termios newt;
+    pthread_t thread;
 
     tcgetattr(STDIN_FILENO, &oldt);
     newt = oldt;
     newt.c_lflag &= ~(ICANON | ECHO);
     tcsetattr(STDIN_FILENO, TCSANOW, &newt);
 
-    draw(vidArr, highlight);
+    draw(vidArr, highlight, query);
 
     done = 0;
     while (!done) {
@@ -54,16 +76,16 @@ bool tui(videoArray *vidArr) {
             case 'w':
             case 'k':
                 highlight = (highlight > 0) ? highlight -1 : vidArr->count - 1;
-                draw(vidArr, highlight);
+                draw(vidArr, highlight, query);
                 break;
             case 's':
             case 'j':
                 highlight = (highlight + 1) % vidArr->count;
-                draw(vidArr, highlight);
+                draw(vidArr, highlight, query);
                 break;
             case '\n':
             case 'p':
-                playVideo(vidArr->videos[highlight].link);
+                pthread_create(&thread, NULL, play_video_thread, (void *)vidArr->videos[highlight].link);
                 break;
             case 'q':
                 done = 1;
@@ -85,7 +107,6 @@ int main(int argc, char *argv[]) {
     char *payload;
     bool input;
     bool run = true;
-
     query = argHelper(argc, argv);
     while (run) {
         videoArray *vidArr;
@@ -111,7 +132,7 @@ int main(int argc, char *argv[]) {
         if (vidArr == NULL) {
             return(1);
         } else {
-            run = tui(vidArr);
+            run = tui(vidArr, query);
             if (run) {
                 query = NULL;
             }
