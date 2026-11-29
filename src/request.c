@@ -55,8 +55,10 @@ char *search(char *query) {
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void *)&chunk);
         result = curl_easy_perform(curl);
 
-        if (result != CURLE_OK)
+        if (result != CURLE_OK) {
             fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(result));
+            return(NULL);
+        }
         curl_easy_cleanup(curl);
         curl_slist_free_all(headers);
     }

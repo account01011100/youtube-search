@@ -8,12 +8,24 @@ videoArray* parseJson(const char *jsonString) {
     size_t counter = 0;
     videoArray *vidArr;
     vidArr = malloc(sizeof(videoArray));
+    if (vidArr == NULL) {
+        fprintf(stderr, "failed to allocate video Array");
+        exit(1);
+    }
     vidArr->videos = malloc(sizeof(videoInfo));
+    if (vidArr->videos == NULL) {
+        free(vidArr);
+        fprintf(stderr, "failed to allocate video Array");
+        exit(1);
+    }
     vidArr->count = 0;
     
     cJSON *json = cJSON_Parse(jsonString);
     if (json == NULL) {
+        free(vidArr->videos);
+        free(vidArr);
         fprintf(stderr, "Error parsing JSON\n");
+        return NULL;
     }
 
     cJSON *contents = cJSON_GetObjectItem(json, "contents");

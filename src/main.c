@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include <stdbool.h>
 #include <sys/ioctl.h>
@@ -39,7 +40,6 @@ void draw(videoArray *vidArr, size_t highlight, const char *query) {
     }
     clear();
     printf("Searched for: %s", query);
-    moveUp(1);
     for (size_t i = 0+offset; i < vidArr->count && i < rows+offset; ++i) {
         if (i == highlight) {
             reverseVideo(true);
@@ -61,6 +61,7 @@ bool tui(videoArray *vidArr, const char *query) {
     struct termios oldt;
     struct termios newt;
     pthread_t thread;
+    char *link = NULL;
 
     tcgetattr(STDIN_FILENO, &oldt);
     newt = oldt;
@@ -85,7 +86,7 @@ bool tui(videoArray *vidArr, const char *query) {
                 break;
             case '\n':
             case 'p':
-                char *link = strdup(vidArr->videos[highlight].link);
+                link = strdup(vidArr->videos[highlight].link);
                 pthread_create(&thread, NULL, play_video_thread, (void *)link);
                 break;
             case 'q':
@@ -101,7 +102,7 @@ bool tui(videoArray *vidArr, const char *query) {
 }
 
 int checkFormpv() {
-    if (system("which mpv"))
+    if (system("which mpv >/dev/null 2>&1"))
         return(1);
     return(0);
 }
@@ -117,11 +118,27 @@ void freeAll(videoArray *vidArr) {
     free(vidArr);
 }
 
-int main(int argc, char *argv[]) {
-    
-    char *json;
+char *getInput() {
+    int e = 0;
     char *query;
-    bool input;
+    bool input = true;
+    query = malloc(sizeof(char)+1);
+    while(input) {
+        query[e] = fgetc(stdin);
+        if (query[e] != '\n') {
+            e++;
+            query = realloc(query, sizeof(char)*e+1);
+        } else {
+            query[e] = '\0';
+            input = false;
+        }
+    }
+    return(query);
+}
+
+int main(int argc, char *argv[]) {
+    char *json = NULL;
+    char *query = NULL;
     bool run = true;
     query = argHelper(argc, argv);
     if (checkFormpv()) {
@@ -131,30 +148,28 @@ int main(int argc, char *argv[]) {
     while (run) {
         videoArray *vidArr;
         if (query == NULL) {
-            int e = 0;
             clear();
             printf("Search: ");
-            input = true;
-            query = malloc(sizeof(char)+1);
-            while(input) {
-                query[e] = fgetc(stdin);
-                if (query[e] != '\n') {
-                    e++;
-                    query = realloc(query, sizeof(char)*e+1);
-	            } else {
-                    query[e+1] = '\0';
-                    input = 0;
-	            }
-            }
+            query = getInput();
         }
         json = search(query);
+        if (json == NULL) {
+            fprintf(stderr, "Search failed");
+            exit(1);
+        }
         vidArr = parseJson(json);
         free(json);
         if (vidArr == NULL) {
+            fprintf(stderr, "array of videos returned nothing");
             return(1);
         } else {
+            if (vidArr->count != 0) {
             run = tui(vidArr, query);
+            } else {
+                run = true;
+            }
             if (run) {
+                free(query);
                 query = NULL;
             }
         }
