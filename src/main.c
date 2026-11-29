@@ -15,10 +15,11 @@
 #include "parser.h"
 #include "tui.h"
 #include "helper.h"
+#include "mpvipc.h"
 
 void playVideo(const char *link) {
-    char *start = "mpv https://youtu.be/";
-    char *end = "> /dev/null 2>&1";
+    char *start = "mpv --input-ipc-server=/tmp/mpv-socket https://youtu.be/";
+    char *end = " > /dev/null 2>&1";
     char command[strlen(start)+strlen(link)+strlen(end)+1];
     snprintf(command, sizeof(command), "%s%s%s", start, link, end);
     system(command);
@@ -54,6 +55,7 @@ void draw(videoArray *vidArr, size_t highlight, const char *query) {
 
 
 
+
 bool tui(videoArray *vidArr, const char *query) {
     int ch;
     int done;
@@ -62,6 +64,7 @@ bool tui(videoArray *vidArr, const char *query) {
     struct termios newt;
     pthread_t thread;
     char *link = NULL;
+    bool playing;
 
     tcgetattr(STDIN_FILENO, &oldt);
     newt = oldt;
@@ -87,10 +90,18 @@ bool tui(videoArray *vidArr, const char *query) {
             case '\n':
             case 'p':
                 link = strdup(vidArr->videos[highlight].link);
-                if (link != NULL)
+                if (link != NULL /* && playing == false*/) {
                     pthread_create(&thread, NULL, play_video_thread, (void *)link);
+                 //   playing = true;
+                } /*else {
+                    if (link != NULL)
+                        sendToQueue(link);
+                }*/
                 break;
-            case 'q':
+            case 'q': 
+                while (sendExit() == 1) {
+                    continue;
+                }
                 done = 1;
                 break;
             case 'r':
