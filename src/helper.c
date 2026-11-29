@@ -21,9 +21,5 @@ char *argHelper(int argc, char *argv[]) {
             }
         }
     }
-    char *new_query = malloc(sizeof(char)*(strlen(query)+20));
-    strcpy(new_query,query);
-    new_query[strlen(new_query)] = '\n';
-    new_query[strlen(new_query)+1] = '\0';
-    return(new_query);
+    return(query);
 }

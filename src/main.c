@@ -16,7 +16,6 @@
 #include "helper.h"
 
 void playVideo(const char *link) {
-    size_t size = strlen(link);
     char *start = "mpv https://youtu.be/";
     char *end = "> /dev/null 2>&1";
     char command[strlen(start)+strlen(link)+strlen(end)+1];
@@ -40,11 +39,12 @@ void draw(videoArray *vidArr, int highlight, const char *query) {
     }
     clear();
     printf("Searched for: %s", query);
+    moveUp(1);
     for (int i = 0+offset; i < vidArr->count && i < rows+offset; ++i) {
         if (i == highlight) {
             reverseVideo(true);
         }
-        printf("%d) %s\n %s %s %s\n", i+1, vidArr->videos[i].title, vidArr->videos[i].channel, vidArr->videos[i].length, vidArr->videos[i].age);
+        printf("\n%d) %s\n %s %s %s", i+1, vidArr->videos[i].title, vidArr->videos[i].channel, vidArr->videos[i].length, vidArr->videos[i].age);
         if (i == highlight) {
             reverseVideo(false);
         }
@@ -89,6 +89,7 @@ bool tui(videoArray *vidArr, const char *query) {
                 break;
             case 'q':
                 done = 1;
+                pthread_cancel(thread);
                 break;
             case 'r':
                 tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
@@ -99,15 +100,23 @@ bool tui(videoArray *vidArr, const char *query) {
     return(false);
 }
 
+int checkFormpv() {
+    if (system("which mpv"))
+        return(1);
+    return(0);
+}
+
 int main(int argc, char *argv[]) {
     
     char *json;
     char *query;
-    char *post_url;
-    char *payload;
     bool input;
     bool run = true;
     query = argHelper(argc, argv);
+    if (checkFormpv()) {
+        fprintf(stderr, "mpv is not installed");
+        exit(1);
+    }
     while (run) {
         videoArray *vidArr;
         if (query == NULL) {

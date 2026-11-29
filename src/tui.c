@@ -7,6 +7,16 @@ void clear() {
     fflush(stdout);
 }
 
+void moveUp(const int n) {
+    printf("\033[%dA", n);
+    fflush(stdout);
+}
+
+void moveDown(const int n) {
+    printf("\033[%dB", n);
+    fflush(stdout);
+}
+
 void reverseVideo(bool rev) {
     if (rev) {
         printf("\033[7m");

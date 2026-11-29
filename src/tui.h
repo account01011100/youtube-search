@@ -3,5 +3,6 @@
 
 void clear();
 void reverseVideo(bool rev);
-
+void moveUp(const int n);
+void moveDown(const int n);
 #endif
