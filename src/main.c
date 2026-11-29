@@ -87,7 +87,8 @@ bool tui(videoArray *vidArr, const char *query) {
             case '\n':
             case 'p':
                 link = strdup(vidArr->videos[highlight].link);
-                pthread_create(&thread, NULL, play_video_thread, (void *)link);
+                if (link != NULL)
+                    pthread_create(&thread, NULL, play_video_thread, (void *)link);
                 break;
             case 'q':
                 done = 1;
@@ -120,14 +121,21 @@ void freeAll(videoArray *vidArr) {
 
 char *getInput() {
     int e = 0;
-    char *query;
+    char *query = NULL;
+    char *tmp = NULL;
     bool input = true;
     query = malloc(sizeof(char)+1);
     while(input) {
         query[e] = fgetc(stdin);
-        if (query[e] != '\n') {
+        if (query[e] != '\n' || query[e] != EOF) {
             e++;
-            query = realloc(query, sizeof(char)*e+1);
+            tmp = realloc(query, sizeof(char)*e+1);
+            if (tmp == NULL) {
+                fprintf(stderr, "failed to get input");
+                exit(1);
+            } else {
+                query = tmp;
+            }
         } else {
             query[e] = '\0';
             input = false;
