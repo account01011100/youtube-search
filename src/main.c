@@ -28,23 +28,23 @@ void *play_video_thread(void *arg) {
     return NULL;
 }
 
-void draw(videoArray *vidArr, int highlight, const char *query) {
+void draw(videoArray *vidArr, size_t highlight, const char *query) {
 
     struct winsize size;
     ioctl(STDOUT_FILENO, TIOCGWINSZ, &size);
-    int rows = size.ws_row/2-1;
-    int offset = 0;
+    size_t rows = size.ws_row/2-1;
+    size_t offset = 0;
     if (highlight >= rows) {
         offset = highlight-rows+1;
     }
     clear();
     printf("Searched for: %s", query);
     moveUp(1);
-    for (int i = 0+offset; i < vidArr->count && i < rows+offset; ++i) {
+    for (size_t i = 0+offset; i < vidArr->count && i < rows+offset; ++i) {
         if (i == highlight) {
             reverseVideo(true);
         }
-        printf("\n%d) %s\n %s %s %s", i+1, vidArr->videos[i].title, vidArr->videos[i].channel, vidArr->videos[i].length, vidArr->videos[i].age);
+        printf("\n%zu) %s\n %s %s %s", i+1, vidArr->videos[i].title, vidArr->videos[i].channel, vidArr->videos[i].length, vidArr->videos[i].age);
         if (i == highlight) {
             reverseVideo(false);
         }
@@ -57,7 +57,7 @@ void draw(videoArray *vidArr, int highlight, const char *query) {
 bool tui(videoArray *vidArr, const char *query) {
     int ch;
     int done;
-    int highlight = 0;
+    size_t highlight = 0;
     struct termios oldt;
     struct termios newt;
     pthread_t thread;
@@ -85,11 +85,11 @@ bool tui(videoArray *vidArr, const char *query) {
                 break;
             case '\n':
             case 'p':
-                pthread_create(&thread, NULL, play_video_thread, (void *)vidArr->videos[highlight].link);
+                char *link = strdup(vidArr->videos[highlight].link);
+                pthread_create(&thread, NULL, play_video_thread, (void *)link);
                 break;
             case 'q':
                 done = 1;
-                pthread_cancel(thread);
                 break;
             case 'r':
                 tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
@@ -104,6 +104,17 @@ int checkFormpv() {
     if (system("which mpv"))
         return(1);
     return(0);
+}
+void freeAll(videoArray *vidArr) {
+    for (size_t i = 0; i < vidArr->count; ++i) {
+            free(vidArr->videos[i].title);
+            free(vidArr->videos[i].age);
+            free(vidArr->videos[i].length);
+            free(vidArr->videos[i].channel);
+            free(vidArr->videos[i].link);
+    }
+    free(vidArr->videos);
+    free(vidArr);
 }
 
 int main(int argc, char *argv[]) {
@@ -131,7 +142,8 @@ int main(int argc, char *argv[]) {
                     e++;
                     query = realloc(query, sizeof(char)*e+1);
 	            } else {
-		            input = 0;
+                    query[e+1] = '\0';
+                    input = 0;
 	            }
             }
         }
@@ -146,15 +158,7 @@ int main(int argc, char *argv[]) {
                 query = NULL;
             }
         }
-        for (int i = 0; i < vidArr->count; ++i) {
-            free(vidArr->videos[i].title);
-            free(vidArr->videos[i].age);
-            free(vidArr->videos[i].length);
-            free(vidArr->videos[i].channel);
-            free(vidArr->videos[i].link);
-        }
-        free(vidArr->videos);
-        free(vidArr);
+        freeAll(vidArr);
     }
     return(0);
 }

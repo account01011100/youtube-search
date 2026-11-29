@@ -5,7 +5,7 @@
 #include "parser.h"
 
 videoArray* parseJson(const char *jsonString) {
-    int counter = 0;
+    size_t counter = 0;
     videoArray *vidArr;
     vidArr = malloc(sizeof(videoArray));
     vidArr->videos = malloc(sizeof(videoInfo));

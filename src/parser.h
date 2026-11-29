@@ -13,7 +13,7 @@ typedef struct {
 
 typedef struct {
     videoInfo *videos;
-    int count; 
+    size_t count; 
 } videoArray;
 
 videoArray* parseJson(const char *jsonString);
